@@ -1,25 +1,34 @@
 import 'package:flutter/material.dart';
-import 'package:niko_tasks/pages/home-page.dart';
+import 'package:niko_tasks/pages/home_page.dart';
+
+import 'data/data.dart';
 
 void main(){
-  runApp(const NikoTaskApp());
+  final goalRepository = initiate();
+
+  runApp(NikoTaskApp(goalRepository: goalRepository));
 }
 
 class NikoTaskApp extends StatelessWidget {
-  const NikoTaskApp({super.key});
+  final GoalRepository goalRepository;
+  const NikoTaskApp({super.key, required this.goalRepository});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      theme: ThemeData(
+        fontFamily: 'Nunito',
+        fontFamilyFallback: const ['Vazirmatn'],
+      ),
       initialRoute: '/',
       onGenerateRoute: (settings) {
         Widget page;
         switch (settings.name){
           case '/':
-            page = const HomePage();
+            page = HomePage(goalRepository: goalRepository);
             break;
           default:
-            page = const HomePage();
+            page = HomePage(goalRepository: goalRepository);
         }
 
         return PageRouteBuilder(

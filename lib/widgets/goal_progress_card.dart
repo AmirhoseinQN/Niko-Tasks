@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:niko_tasks/models/goal.dart';
+import 'package:niko_tasks/models/goal_progress_card_theme.dart';
+import 'package:niko_tasks/models/models.dart';
 import 'package:sleek_circular_slider/sleek_circular_slider.dart';
 import 'package:glassmorphism/glassmorphism.dart';
+import 'package:niko_tasks/utils/ui.dart';
 
 class GoalProgressBar extends StatelessWidget {
   final ProgressGaugeData pGD;
-  const GoalProgressBar({super.key, required this.pGD});
+  final GoalProgressCardTheme theme;
+  const GoalProgressBar({super.key, required this.pGD, required this.theme});
 
   @override
   Widget build(BuildContext context) {
@@ -18,8 +21,8 @@ class GoalProgressBar extends StatelessWidget {
       border: 0,
       linearGradient: LinearGradient(
         colors: [
-          Colors.green.withValues(alpha: 0.25),
-          Colors.blue.withValues(alpha: 0.10),
+          theme.cardGradientStart,
+          theme.cardGradientEnd,
         ],
       ),
       borderGradient: LinearGradient(
@@ -36,9 +39,10 @@ class GoalProgressBar extends StatelessWidget {
               SizedBox(
                   width: 55,
                   child: SvgPicture.asset(
-                    pGD.titleIconAddress!,
+                    '${theme.iconsFolder}${theme.mainIcon}',
                     width: 40,
                     height: 40,
+                    colorFilter: ColorFilter.mode(theme.mainIconColor, BlendMode.srcIn),
                   )
               ),
               SizedBox(
@@ -46,11 +50,11 @@ class GoalProgressBar extends StatelessWidget {
                 child: Text(
                   pGD.title,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: theme.title,
                     fontFamily: 'Nunito',
                     fontWeight: FontWeight.bold,
                     letterSpacing: 2,
-                    fontSize: 15
+                    fontSize: 16
                   ),
                 ),
               ),
@@ -62,12 +66,20 @@ class GoalProgressBar extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               children: pGD.fields.map(
                 (fieldData) {
+                  final FieldWidgetTheme? fieldTheme = theme.fieldsTheme[fieldData.fieldTarget.fieldId];
                   return SubGoalProgressCard(
                     title: fieldData.fieldType.name,
                     value: fieldData.value,
                     target: fieldData.fieldTarget.value,
+                    dataType : fieldData.fieldType.dataType,
                     unit: fieldData.fieldTarget.unit,
-                    icon: fieldData.iconAddress,
+                    icon: '${theme.iconsFolder}${fieldTheme?.icon ?? theme.mainIcon}',
+                    iconColor: fieldTheme?.iconColor,
+                    colors: fieldTheme?.gradients ?? [theme.secondaryCardGradientStart, theme.secondaryCardGradientEnd],
+                    titleColor: fieldTheme?.title ?? theme.title,
+                    offChartColor: theme.offChart,
+                    valueColor: fieldTheme?.value ?? theme.title,
+                    targetColor: fieldTheme?.target ?? theme.title,
                   );
                 }
               ).toList(),
@@ -83,17 +95,30 @@ class SubGoalProgressCard extends StatelessWidget {
   final String title;
   final dynamic value;
   final dynamic target;
+  final DataType dataType;
   final String? unit;
   final String? icon;
   final List<Color>? colors;
+  final Color? iconColor;
+  final Color titleColor;
+  final Color offChartColor;
+  final Color valueColor;
+  final Color targetColor;
   const SubGoalProgressCard({
     super.key,
     required this.title,
     required this.value,
+    required this.dataType,
     required this.target,
+    required this.titleColor,
+    required this.offChartColor,
+    required this.valueColor,
+    required this.targetColor,
+    this.iconColor,
     this.unit,
     this.icon,
-    this.colors
+    this.colors,
+
   });
 
   @override
@@ -113,13 +138,15 @@ class SubGoalProgressCard extends StatelessWidget {
                     icon!,
                     width: 25,
                     height: 25,
-                  ),
+                    colorFilter: iconColor != null
+                        ? ColorFilter.mode(iconColor!, BlendMode.srcIn)
+                        : null),
                   SizedBox(width: 1),
                   Text(
                     title,
                     style: TextStyle(
                         fontFamily: 'Nunito',
-                        color: Colors.white70,
+                        color: titleColor,
                         fontWeight: FontWeight.w600,
                         fontSize: 13
                     ),
@@ -128,10 +155,7 @@ class SubGoalProgressCard extends StatelessWidget {
                       ' ($percent%)',
                       style: TextStyle(
                           fontFamily: 'Nunito',
-                          color: percent == 100 ? Color.fromARGB(255, 8, 179, 8) :
-                            percent < 100 ? Color.fromARGB(
-                                255, 0, 111, 255) : Color.fromARGB(
-                                255, 211, 13, 255),
+                          color: percent <= 100 ? colors?.colorAt((100 - percent).toDouble()) : offChartColor,
                           fontWeight: FontWeight.w600,
                           fontSize: 11.5
                       ),
@@ -141,11 +165,11 @@ class SubGoalProgressCard extends StatelessWidget {
               SizedBox(height: 4),
               SleekCircularSlider(
                 min: 0,
-                max: target,
+                max: target.toDouble(),
                 initialValue: value.clamp(0, target).toDouble(),
                 appearance: CircularSliderAppearance(
                   customColors: CustomSliderColors(
-                    progressBarColors: colors ?? [Color.fromARGB(255, 8, 179, 8), Color.fromARGB(255, 0, 111, 255),],
+                    progressBarColors: colors,
                     trackColor: Colors.white30,
                     dotColor: Colors.transparent,
                   ),
@@ -154,28 +178,35 @@ class SubGoalProgressCard extends StatelessWidget {
                 ),
                 innerWidget: (value) {
                   return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${this.value.toStringAsFixed(0)}${unit ?? ''}',
-                          style: TextStyle(
-                              fontFamily: 'Huninn',
-                              color: Colors.white70,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold
-                          ),
+                    child: SizedBox(
+                      width: 60,
+                      height: 60,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${dataType == DataType.int ? this.value.toStringAsFixed(0) : this.value.toStringAsFixed(1)} ${unit ?? ''}',
+                              style: TextStyle(
+                                  fontFamily: 'Huninn',
+                                  color: valueColor,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold
+                              ),
+                            ),
+                            Text(
+                              '/ ${dataType == DataType.int ? target.toStringAsFixed(0) : target.toStringAsFixed(1)} ${unit ?? ''}',
+                              style: TextStyle(
+                                  fontFamily: 'Huninn',
+                                  color: targetColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          '/ ${target.toStringAsFixed(0)}${unit ?? ''}',
-                          style: TextStyle(
-                              fontFamily: 'Huninn',
-                              color: Colors.white54,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   );
                 },
